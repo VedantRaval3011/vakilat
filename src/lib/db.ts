@@ -2,9 +2,14 @@ import "server-only";
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { tmpdir } from "node:os";
 
-// Development database: swap for a hosted database before deploying.
-const DIR = path.join(process.cwd(), ".data");
+// Development database: swap for a hosted database before real use.
+// Serverless hosts only allow writes to the temp folder, which is per instance and
+// wiped at any time, so data stored there is for demos only.
+const DIR = process.env.VERCEL
+  ? path.join(tmpdir(), "vakilat")
+  : path.join(process.cwd(), ".data");
 const FILE = path.join(DIR, "vakilat.db");
 const LEGACY_USERS = path.join(DIR, "users.json");
 
@@ -204,6 +209,7 @@ const addedColumns: [table: string, column: string, definition: string, backfill
   ["saved_items", "folder_id", "TEXT"],
   ["drafts", "messages", "TEXT NOT NULL DEFAULT '[]'"],
   ["drafts", "language", "TEXT NOT NULL DEFAULT 'English'"],
+  ["users", "plan", "TEXT NOT NULL DEFAULT 'free'"],
 ];
 
 function migrate(db: DatabaseSync) {

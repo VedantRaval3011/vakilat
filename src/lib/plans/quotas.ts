@@ -33,14 +33,17 @@ function count(sql: string, ...params: (string | number)[]) {
   return row?.n ?? 0;
 }
 
-/** Current plan for a user. Stub until billing exists. */
+const planIds: PlanId[] = ["free", "basic", "pro", "ultimate"];
+
+/** Current plan for a user, read from the users table (set manually until billing exists). */
 export function getUserPlan(userId: string): PlanId {
-  void userId;
-  return "free";
+  const row = getDb().prepare("SELECT plan FROM users WHERE id = ?").get(userId) as { plan: string } | undefined;
+  return planIds.find((p) => p === row?.plan) ?? "free";
 }
 
 export function featureQuota(userId: string, feature: QuotaFeature): QuotaRow {
-  const meta = freeLimits[feature];
+  const meta = { ...freeLimits[feature] };
+  if (feature === "translation" && getUserPlan(userId) === "pro") meta.limit = 60;
   const daily = usageToday(userId);
   let used = 0;
 
