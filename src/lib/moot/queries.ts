@@ -17,8 +17,8 @@ export type MootSummary = { id: string; title: string; side: string; overall: nu
 
 type Row = { id: string; setup: string; messages: string; feedback: string | null; closed: number; updated_at: string };
 
-export function listMoots(userId: string, limit = 30): MootSummary[] {
-  const rows = getDb()
+export async function listMoots(userId: string, limit = 30): Promise<MootSummary[]> {
+  const rows = await getDb()
     .prepare("SELECT id, setup, feedback, closed, updated_at FROM moot_sessions WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?")
     .all(userId, limit) as unknown as Omit<Row, "messages">[];
   return rows.map((r) => {
@@ -28,8 +28,8 @@ export function listMoots(userId: string, limit = 30): MootSummary[] {
   });
 }
 
-export function getMoot(userId: string, id: string): MootSession | null {
-  const row = getDb().prepare("SELECT * FROM moot_sessions WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
+export async function getMoot(userId: string, id: string): Promise<MootSession | null> {
+  const row = await getDb().prepare("SELECT * FROM moot_sessions WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
   if (!row) return null;
   return {
     id: row.id,
@@ -41,32 +41,32 @@ export function getMoot(userId: string, id: string): MootSession | null {
   };
 }
 
-export function createMoot(userId: string, id: string, setup: MootSetup, messages: UIMessage[]) {
+export async function createMoot(userId: string, id: string, setup: MootSetup, messages: UIMessage[]) {
   const now = new Date().toISOString();
-  getDb()
+  await getDb()
     .prepare("INSERT INTO moot_sessions (id, user_id, setup, messages, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
     .run(id, userId, JSON.stringify(setup), JSON.stringify(messages), now, now);
 }
 
-export function saveMootMessages(userId: string, id: string, messages: UIMessage[]) {
-  getDb()
+export async function saveMootMessages(userId: string, id: string, messages: UIMessage[]) {
+  await getDb()
     .prepare("UPDATE moot_sessions SET messages = ?, updated_at = ? WHERE id = ? AND user_id = ?")
     .run(JSON.stringify(messages), new Date().toISOString(), id, userId);
 }
 
 /** Stores the feedback and closes the hearing. */
-export function saveMootFeedback(userId: string, id: string, feedback: MootFeedback) {
-  getDb()
+export async function saveMootFeedback(userId: string, id: string, feedback: MootFeedback) {
+  await getDb()
     .prepare("UPDATE moot_sessions SET feedback = ?, closed = 1, updated_at = ? WHERE id = ? AND user_id = ?")
     .run(JSON.stringify(feedback), new Date().toISOString(), id, userId);
 }
 
-export function reopenMootSession(userId: string, id: string) {
-  getDb()
+export async function reopenMootSession(userId: string, id: string) {
+  await getDb()
     .prepare("UPDATE moot_sessions SET closed = 0, updated_at = ? WHERE id = ? AND user_id = ?")
     .run(new Date().toISOString(), id, userId);
 }
 
-export function removeMoot(userId: string, id: string) {
-  getDb().prepare("DELETE FROM moot_sessions WHERE id = ? AND user_id = ?").run(id, userId);
+export async function removeMoot(userId: string, id: string) {
+  await getDb().prepare("DELETE FROM moot_sessions WHERE id = ? AND user_id = ?").run(id, userId);
 }

@@ -22,10 +22,10 @@ async function Vidhi({ searchParams }: { searchParams: SearchParams }) {
   const c = typeof sp.c === "string" && isChatId(sp.c) ? sp.c : null;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 8000) : "";
 
-  const messages = c ? loadChat<VidhiMessage>(user.id, c) : [];
+  const messages = c ? await loadChat<VidhiMessage>(user.id, c) : [];
   if (!messages) redirect(routes.vidhi);
   const id = c ?? randomUUID();
-  const usage = usageToday(user.id);
+  const usage = await usageToday(user.id);
 
   return (
     <VidhiChat
@@ -34,9 +34,9 @@ async function Vidhi({ searchParams }: { searchParams: SearchParams }) {
       initialMessages={messages}
       initialQuery={c ? "" : q}
       configured={isAiConfigured()}
-      history={listChats(user.id, "vidhi")}
-      ratings={c ? chatRatings(user.id, c) : {}}
-      profile={getVidhiProfile(user.id)}
+      history={await listChats(user.id, "vidhi")}
+      ratings={c ? await chatRatings(user.id, c) : {}}
+      profile={await getVidhiProfile(user.id)}
       remaining={dailyLimit() - usage.total}
       deepRemaining={deepDailyLimit() - usage.deep}
     />

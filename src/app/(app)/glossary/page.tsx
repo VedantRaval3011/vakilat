@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Legal Glossary | Vakilat" };
 
 async function Browser() {
   const user = await getCurrentUser();
-  return <GlossaryBrowser savedKeys={savedKeys(user.id, "term")} />;
+  return <GlossaryBrowser savedKeys={await savedKeys(user.id, "term")} />;
 }
 
 export default function Page() {

@@ -47,7 +47,7 @@ export async function POST(req: Request) {
   } | null;
 
   const id = typeof body?.id === "string" ? body.id : "";
-  const draft = isChatId(id) ? getDraft(session.userId, id) : null;
+  const draft = isChatId(id) ? await getDraft(session.userId, id) : null;
   if (!draft || !isGuidedDraft(draft.template)) return fail(404, "Draft session not found.");
 
   const language = draftLanguages.find((l) => l === body?.language) ?? draft.language ?? "English";
@@ -65,18 +65,18 @@ export async function POST(req: Request) {
   const messages: UIMessage[] = [...(resent >= 0 ? draft.messages.slice(0, resent) : draft.messages), message];
 
   const limit = dailyLimit();
-  if (usageToday(session.userId).total >= limit) {
+  if ((await usageToday(session.userId)).total >= limit) {
     return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
   }
-  saveDraftMessages(session.userId, id, messages, titleFromMessages(messages));
-  recordUsage(session.userId);
+  await saveDraftMessages(session.userId, id, messages, titleFromMessages(messages));
+  await recordUsage(session.userId);
 
   const result = streamText({
     model: ai.model,
     system: draftChatSystemPrompt(language),
     messages: await convertToModelMessages(messages),
     abortSignal: req.signal,
-    onEnd: ({ usage }) => recordAiSpend(session.userId, ai, usage),
+    onEnd: async ({ usage }) => await recordAiSpend(session.userId, ai, usage),
   });
   result.consumeStream();
 
@@ -89,11 +89,11 @@ export async function POST(req: Request) {
         console.error("Draft chat error:", error);
         return "The draft assistant couldn't reply just now. Please try again.";
       },
-      onEnd: ({ messages: all }) => {
+      onEnd: async ({ messages: all }) => {
         const last = [...all].reverse().find((m) => m.role === "assistant");
         const lastText = last?.parts.map((p) => (p.type === "text" ? p.text : "")).join("") ?? "";
         const bodyText = extractDraft(lastText);
-        saveDraftMessages(session.userId, id, all, titleFromMessages(all), bodyText ?? undefined);
+        await saveDraftMessages(session.userId, id, all, titleFromMessages(all), bodyText ?? undefined);
       },
     }),
   });

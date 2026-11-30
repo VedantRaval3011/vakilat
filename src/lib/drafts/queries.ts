@@ -32,15 +32,15 @@ function parseMessages(raw: string | null): UIMessage[] {
   }
 }
 
-export function listDrafts(userId: string, limit = 50): DraftSummary[] {
-  const rows = getDb()
+export async function listDrafts(userId: string, limit = 50): Promise<DraftSummary[]> {
+  const rows = await getDb()
     .prepare("SELECT id, template, title, updated_at FROM drafts WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?")
     .all(userId, limit) as unknown as Row[];
   return rows.map((r) => ({ id: r.id, template: r.template, title: r.title, updatedAt: r.updated_at }));
 }
 
-export function getDraft(userId: string, id: string): Draft | null {
-  const r = getDb().prepare("SELECT * FROM drafts WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
+export async function getDraft(userId: string, id: string): Promise<Draft | null> {
+  const r = await getDb().prepare("SELECT * FROM drafts WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
   if (!r) return null;
   return {
     id: r.id,
@@ -55,7 +55,7 @@ export function getDraft(userId: string, id: string): Draft | null {
 }
 
 /** Returns false if the id belongs to another user. */
-export function upsertDraft(
+export async function upsertDraft(
   userId: string,
   id: string,
   data: {
@@ -66,29 +66,29 @@ export function upsertDraft(
     messages?: UIMessage[];
     language?: string;
   },
-): boolean {
+): Promise<boolean> {
   const db = getDb();
-  const owner = db.prepare("SELECT user_id FROM drafts WHERE id = ?").get(id) as { user_id: string } | undefined;
+  const owner = await db.prepare("SELECT user_id FROM drafts WHERE id = ?").get(id) as { user_id: string } | undefined;
   if (owner && owner.user_id !== userId) return false;
   const now = new Date().toISOString();
   const messages = JSON.stringify(data.messages ?? []);
   const language = data.language ?? "English";
   if (owner) {
-    db.prepare(
+    await db.prepare(
       "UPDATE drafts SET title = ?, fields = ?, body = ?, messages = ?, language = ?, updated_at = ? WHERE id = ?",
     ).run(data.title, JSON.stringify(data.fields), data.body, messages, language, now, id);
   } else {
-    db.prepare(
+    await db.prepare(
       "INSERT INTO drafts (id, user_id, template, title, fields, body, messages, language, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).run(id, userId, data.template, data.title, JSON.stringify(data.fields), data.body, messages, language, now, now);
   }
   return true;
 }
 
-export function saveDraftMessages(userId: string, id: string, messages: UIMessage[], title?: string, body?: string) {
-  const draft = getDraft(userId, id);
+export async function saveDraftMessages(userId: string, id: string, messages: UIMessage[], title?: string, body?: string) {
+  const draft = await getDraft(userId, id);
   if (!draft) return false;
-  return upsertDraft(userId, id, {
+  return await upsertDraft(userId, id, {
     template: draft.template,
     title: title?.trim() || draft.title,
     fields: draft.fields,
@@ -102,6 +102,6 @@ export function isGuidedDraft(template: string) {
   return template === GUIDED_TEMPLATE_KEY;
 }
 
-export function removeDraft(userId: string, id: string) {
-  getDb().prepare("DELETE FROM drafts WHERE id = ? AND user_id = ?").run(id, userId);
+export async function removeDraft(userId: string, id: string) {
+  await getDb().prepare("DELETE FROM drafts WHERE id = ? AND user_id = ?").run(id, userId);
 }

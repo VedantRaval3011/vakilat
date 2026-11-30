@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Constitution of India | Vakilat" };
 
 async function Reader() {
   const user = await getCurrentUser();
-  return <ConstitutionReader savedKeys={savedKeys(user.id, "article")} />;
+  return <ConstitutionReader savedKeys={await savedKeys(user.id, "article")} />;
 }
 
 export default function Page() {

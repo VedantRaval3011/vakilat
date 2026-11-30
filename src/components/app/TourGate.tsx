@@ -5,6 +5,6 @@ import { isTourDismissed } from "@/lib/tours/queries";
 
 export async function TourGate({ tourKey }: { tourKey: TourKey }) {
   const user = await getCurrentUser();
-  if (isTourDismissed(user.id, tourKey)) return null;
+  if (await isTourDismissed(user.id, tourKey)) return null;
   return <Tour tourKey={tourKey} />;
 }

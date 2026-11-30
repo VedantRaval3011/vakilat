@@ -28,23 +28,23 @@ function monthPrefix() {
   return todayInIndia().slice(0, 7);
 }
 
-function count(sql: string, ...params: (string | number)[]) {
-  const row = getDb().prepare(sql).get(...params) as { n: number } | undefined;
+async function count(sql: string, ...params: (string | number)[]) {
+  const row = await getDb().prepare(sql).get(...params) as { n: number } | undefined;
   return row?.n ?? 0;
 }
 
 const planIds: PlanId[] = ["free", "basic", "pro", "ultimate"];
 
 /** Current plan for a user, read from the users table (set manually until billing exists). */
-export function getUserPlan(userId: string): PlanId {
-  const row = getDb().prepare("SELECT plan FROM users WHERE id = ?").get(userId) as { plan: string } | undefined;
+export async function getUserPlan(userId: string): Promise<PlanId> {
+  const row = await getDb().prepare("SELECT plan FROM users WHERE id = ?").get(userId) as { plan: string } | undefined;
   return planIds.find((p) => p === row?.plan) ?? "free";
 }
 
-export function featureQuota(userId: string, feature: QuotaFeature): QuotaRow {
+export async function featureQuota(userId: string, feature: QuotaFeature): Promise<QuotaRow> {
   const meta = { ...freeLimits[feature] };
-  if (feature === "translation" && getUserPlan(userId) === "pro") meta.limit = 60;
-  const daily = usageToday(userId);
+  if (feature === "translation" && await getUserPlan(userId) === "pro") meta.limit = 60;
+  const daily = await usageToday(userId);
   let used = 0;
 
   switch (feature) {
@@ -55,27 +55,27 @@ export function featureQuota(userId: string, feature: QuotaFeature): QuotaRow {
       used = daily.deep;
       return { key: feature, label: meta.label, used, limit: deepDailyLimit(), period: "day" };
     case "drafting":
-      used = count(
+      used = await count(
         "SELECT COUNT(*) AS n FROM drafts WHERE user_id = ? AND substr(created_at, 1, 7) = ?",
         userId,
         monthPrefix(),
       );
       break;
     case "moot":
-      used = count(
+      used = await count(
         "SELECT COUNT(*) AS n FROM moot_sessions WHERE user_id = ? AND substr(created_at, 1, 7) = ?",
         userId,
         monthPrefix(),
       );
       break;
     case "notes":
-      used = count("SELECT COUNT(*) AS n FROM notes WHERE user_id = ?", userId);
+      used = await count("SELECT COUNT(*) AS n FROM notes WHERE user_id = ?", userId);
       break;
     case "bookmarks":
-      used = count("SELECT COUNT(*) AS n FROM saved_items WHERE user_id = ?", userId);
+      used = await count("SELECT COUNT(*) AS n FROM saved_items WHERE user_id = ?", userId);
       break;
     case "calendar":
-      used = count("SELECT COUNT(*) AS n FROM hearings WHERE user_id = ?", userId);
+      used = await count("SELECT COUNT(*) AS n FROM hearings WHERE user_id = ?", userId);
       break;
     case "translation":
     case "downloads":
@@ -89,6 +89,6 @@ export function featureQuota(userId: string, feature: QuotaFeature): QuotaRow {
   return { key: feature, label: meta.label, used, limit: meta.limit, period: meta.period };
 }
 
-export function usageSnapshot(userId: string): QuotaRow[] {
-  return (Object.keys(freeLimits) as QuotaFeature[]).map((k) => featureQuota(userId, k));
+export function usageSnapshot(userId: string): Promise<QuotaRow[]> {
+  return Promise.all((Object.keys(freeLimits) as QuotaFeature[]).map((k) => featureQuota(userId, k)));
 }

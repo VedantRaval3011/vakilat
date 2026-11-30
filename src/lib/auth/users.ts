@@ -90,12 +90,12 @@ export function toAccountProfile(u: UserRecord): AccountProfile {
 }
 
 export async function findUserById(id: string) {
-  const row = getDb().prepare("SELECT * FROM users WHERE id = ?").get(id) as Row | undefined;
+  const row = await getDb().prepare("SELECT * FROM users WHERE id = ?").get(id) as Row | undefined;
   return row ? fromRow(row) : null;
 }
 
 async function findUserByEmail(email: string) {
-  const row = getDb().prepare("SELECT * FROM users WHERE email = ?").get(normalizeEmail(email)) as Row | undefined;
+  const row = await getDb().prepare("SELECT * FROM users WHERE email = ?").get(normalizeEmail(email)) as Row | undefined;
   return row ? fromRow(row) : null;
 }
 
@@ -130,7 +130,7 @@ export async function createUser(
     passwordUpdatedAt: now,
     createdAt: now,
   };
-  getDb()
+  await getDb()
     .prepare(
       `INSERT INTO users (id, name, email, phone, state, profession, account_type, photo, invite_code, password_hash, password_updated_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -163,9 +163,9 @@ export async function updateProfile(
   data: { name: string; phone: string; photo?: string | null },
 ) {
   if (data.photo === undefined) {
-    getDb().prepare("UPDATE users SET name = ?, phone = ? WHERE id = ?").run(data.name, data.phone, userId);
+    await getDb().prepare("UPDATE users SET name = ?, phone = ? WHERE id = ?").run(data.name, data.phone, userId);
   } else {
-    getDb()
+    await getDb()
       .prepare("UPDATE users SET name = ?, phone = ?, photo = ? WHERE id = ?")
       .run(data.name, data.phone, data.photo, userId);
   }
@@ -175,7 +175,7 @@ export async function updateProfessional(
   userId: string,
   data: { state: string; profession: string; accountType: string },
 ) {
-  getDb()
+  await getDb()
     .prepare("UPDATE users SET state = ?, profession = ?, account_type = ? WHERE id = ?")
     .run(data.state, data.profession, data.accountType, userId);
 }
@@ -184,7 +184,7 @@ export async function updateProfessional(
 export async function issuePasswordCode(userId: string) {
   const code = String(randomInt(100_000, 1_000_000));
   const expires = new Date(Date.now() + 10 * 60_000).toISOString();
-  getDb()
+  await getDb()
     .prepare(
       `INSERT INTO password_codes (user_id, code_hash, expires_at, created_at) VALUES (?, ?, ?, ?)
        ON CONFLICT (user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, created_at = excluded.created_at`,
@@ -194,12 +194,12 @@ export async function issuePasswordCode(userId: string) {
 }
 
 export async function changePasswordWithCode(userId: string, code: string, newPassword: string) {
-  const row = getDb().prepare("SELECT code_hash, expires_at FROM password_codes WHERE user_id = ?").get(userId) as
+  const row = await getDb().prepare("SELECT code_hash, expires_at FROM password_codes WHERE user_id = ?").get(userId) as
     | { code_hash: string; expires_at: string }
     | undefined;
   if (!row) return { error: "no_code" as const };
   if (new Date(row.expires_at).getTime() < Date.now()) {
-    getDb().prepare("DELETE FROM password_codes WHERE user_id = ?").run(userId);
+    await getDb().prepare("DELETE FROM password_codes WHERE user_id = ?").run(userId);
     return { error: "expired" as const };
   }
   const a = Buffer.from(row.code_hash);
@@ -207,13 +207,22 @@ export async function changePasswordWithCode(userId: string, code: string, newPa
   if (a.length !== b.length || !timingSafeEqual(a, b)) return { error: "bad_code" as const };
 
   const now = new Date().toISOString();
-  getDb()
+  await getDb()
     .prepare("UPDATE users SET password_hash = ?, password_updated_at = ? WHERE id = ?")
     .run(await hashPassword(newPassword), now, userId);
-  getDb().prepare("DELETE FROM password_codes WHERE user_id = ?").run(userId);
+  await getDb().prepare("DELETE FROM password_codes WHERE user_id = ?").run(userId);
   return { ok: true as const };
 }
 
 export async function deleteUser(userId: string) {
-  getDb().prepare("DELETE FROM users WHERE id = ?").run(userId);
+  // Everything the user owns is removed explicitly so this doesn't depend on foreign-key cascades.
+  const owned = [
+    "answer_ratings", "chats", "notes", "saved_items", "folders", "hearings", "drafts", "moot_sessions",
+    "translations", "vidhi_profiles", "ai_usage", "ai_spend", "password_codes", "user_tours",
+  ];
+  await getDb().batch([
+    ...owned.map((table): [string, string] => [`DELETE FROM ${table} WHERE user_id = ?`, userId]),
+    ["UPDATE support_messages SET user_id = NULL WHERE user_id = ?", userId],
+    ["DELETE FROM users WHERE id = ?", userId],
+  ]);
 }

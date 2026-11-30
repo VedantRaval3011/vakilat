@@ -30,7 +30,7 @@ export async function sendSupportMessage(_: SupportState, fd: FormData): Promise
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
   const session = await getSession();
-  getDb()
+  await getDb()
     .prepare(
       `INSERT INTO support_messages (id, user_id, name, email, subject, message, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,

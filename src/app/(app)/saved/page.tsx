@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Saved | Vakilat" };
 
 async function Saved() {
   const user = await getCurrentUser();
-  return <SavedList items={listSaved(user.id)} folders={listFolders(user.id, "saved")} />;
+  return <SavedList items={await listSaved(user.id)} folders={await listFolders(user.id, "saved")} />;
 }
 
 export default function Page() {

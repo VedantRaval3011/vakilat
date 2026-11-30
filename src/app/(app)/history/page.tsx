@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "History | Vakilat" };
 
 async function Feed() {
   const user = await getCurrentUser();
-  return <HistoryFeed items={listHistory(user.id)} />;
+  return <HistoryFeed items={await listHistory(user.id)} />;
 }
 
 export default function Page() {

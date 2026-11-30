@@ -27,14 +27,14 @@ const clip = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 
 export async function createNote(folderId?: string | null) {
   const user = await getCurrentUser();
-  const id = insertNote(user.id, folderId);
+  const id = await insertNote(user.id, folderId);
   refresh();
   return id;
 }
 
 export async function saveNote(id: string, data: { title: string; body: string; tag: string; pinned: boolean }) {
   const user = await getCurrentUser();
-  patchNote(user.id, id, {
+  await patchNote(user.id, id, {
     title: clip(data.title, 200) || "Untitled note",
     body: typeof data.body === "string" ? data.body.slice(0, 50_000) : "",
     tag: clip(data.tag, 40) || null,
@@ -45,13 +45,13 @@ export async function saveNote(id: string, data: { title: string; body: string; 
 
 export async function moveNote(id: string, folderId: string | null) {
   const user = await getCurrentUser();
-  setNoteFolder(user.id, id, folderId);
+  await setNoteFolder(user.id, id, folderId);
   refresh();
 }
 
 export async function deleteNote(id: string) {
   const user = await getCurrentUser();
-  removeNote(user.id, id);
+  await removeNote(user.id, id);
   refresh();
 }
 
@@ -61,7 +61,7 @@ export async function createFolder(kind: FolderKind, name: string) {
   const user = await getCurrentUser();
   const cleaned = clip(name, 60);
   if (!cleaned || (kind !== "notes" && kind !== "saved")) return null;
-  const id = insertFolder(user.id, kind, cleaned);
+  const id = await insertFolder(user.id, kind, cleaned);
   refresh();
   return id;
 }
@@ -70,20 +70,20 @@ export async function updateFolderName(id: string, name: string) {
   const user = await getCurrentUser();
   const cleaned = clip(name, 60);
   if (!cleaned) return;
-  renameFolder(user.id, id, cleaned);
+  await renameFolder(user.id, id, cleaned);
   refresh();
 }
 
 export async function deleteFolder(id: string, kind: FolderKind) {
   const user = await getCurrentUser();
   if (kind !== "notes" && kind !== "saved") return;
-  removeFolder(user.id, id, kind);
+  await removeFolder(user.id, id, kind);
   refresh();
 }
 
 export async function moveSaved(id: string, folderId: string | null) {
   const user = await getCurrentUser();
-  setSavedFolder(user.id, id, folderId);
+  await setSavedFolder(user.id, id, folderId);
   refresh();
 }
 
@@ -94,7 +94,7 @@ const kinds: SavedKind[] = ["section", "article", "term"];
 export async function toggleSaved(item: { kind: SavedKind; refKey: string; title: string; subtitle?: string; href: string }) {
   const user = await getCurrentUser();
   if (!kinds.includes(item.kind) || !item.href.startsWith("/")) throw new Error("Invalid item");
-  const saved = toggleSavedItem(user.id, {
+  const saved = await toggleSavedItem(user.id, {
     kind: item.kind,
     refKey: clip(item.refKey, 120),
     title: clip(item.title, 200),
@@ -107,7 +107,7 @@ export async function toggleSaved(item: { kind: SavedKind; refKey: string; title
 
 export async function deleteSaved(id: string) {
   const user = await getCurrentUser();
-  removeSavedItem(user.id, id);
+  await removeSavedItem(user.id, id);
   refresh();
 }
 
@@ -162,7 +162,7 @@ export async function addHearing(_: HearingFormState, form: FormData): Promise<H
   if (!parsed.data) return parsed;
   const { id: _id, ...data } = parsed.data;
   void _id;
-  insertHearing(user.id, data);
+  await insertHearing(user.id, data);
   refresh();
   return { ok: true };
 }
@@ -172,13 +172,13 @@ export async function saveHearing(_: HearingFormState, form: FormData): Promise<
   const parsed = parseHearingForm(form);
   if (!parsed.data?.id) return { error: "Missing event." } as HearingFormState;
   const { id, ...data } = parsed.data;
-  updateHearing(user.id, id!, data);
+  await updateHearing(user.id, id!, data);
   refresh();
   return { ok: true };
 }
 
 export async function deleteHearing(id: string) {
   const user = await getCurrentUser();
-  removeHearing(user.id, id);
+  await removeHearing(user.id, id);
   refresh();
 }

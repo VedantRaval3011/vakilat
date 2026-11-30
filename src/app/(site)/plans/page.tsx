@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Plans | Vakilat" };
 
 async function Pricing() {
   const session = await getSession();
-  const plan = session ? getUserPlan(session.userId) : "free";
+  const plan = session ? await getUserPlan(session.userId) : "free";
   return <PlansPricing currentPlan={plan} />;
 }
 

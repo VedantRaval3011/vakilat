@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Notes | Vakilat" };
 
 async function Notes() {
   const user = await getCurrentUser();
-  return <NotesBoard notes={listNotes(user.id)} folders={listFolders(user.id, "notes")} />;
+  return <NotesBoard notes={await listNotes(user.id)} folders={await listFolders(user.id, "notes")} />;
 }
 
 export default function Page() {

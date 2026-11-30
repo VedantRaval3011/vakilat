@@ -1,12 +1,14 @@
 import "server-only";
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
-import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createClient, type Client, type InValue } from "@libsql/client";
 
-// Development database: swap for a hosted database before real use.
+// Turso when TURSO_DATABASE_URL is set; otherwise a local SQLite file for development.
 // Serverless hosts only allow writes to the temp folder, which is per instance and
-// wiped at any time, so data stored there is for demos only.
+// wiped at any time, so the file fallback there is for demos only.
+const REMOTE_URL = process.env.TURSO_DATABASE_URL;
 const DIR = process.env.VERCEL
   ? path.join(tmpdir(), "vakilat")
   : path.join(process.cwd(), ".data");
@@ -212,43 +214,86 @@ const addedColumns: [table: string, column: string, definition: string, backfill
   ["users", "plan", "TEXT NOT NULL DEFAULT 'free'"],
 ];
 
-function migrate(db: DatabaseSync) {
-  db.exec(schema);
+async function migrate(client: Client) {
+  await client.executeMultiple(schema);
   for (const [table, column, definition, backfill] of addedColumns) {
-    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-    if (columns.some((c) => c.name === column)) continue;
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-    if (backfill) db.exec(backfill);
+    const { rows } = await client.execute(`PRAGMA table_info(${table})`);
+    if (rows.some((c) => c.name === column)) continue;
+    await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    if (backfill) await client.execute(backfill);
   }
-  globalForDb.vakilatSchema = schema;
 }
 
-function importLegacyUsers(db: DatabaseSync) {
+async function importLegacyUsers(client: Client) {
   if (!existsSync(LEGACY_USERS)) return;
   const users = JSON.parse(readFileSync(LEGACY_USERS, "utf8")) as Array<Record<string, string>>;
-  const insert = db.prepare(
-    `INSERT OR IGNORE INTO users (id, name, email, phone, state, profession, invite_code, password_hash, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
   for (const u of users) {
-    insert.run(u.id, u.name, u.email, u.phone, u.state, u.profession, u.inviteCode ?? null, u.passwordHash, u.createdAt);
+    await client.execute({
+      sql: `INSERT OR IGNORE INTO users (id, name, email, phone, state, profession, invite_code, password_hash, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [u.id, u.name, u.email, u.phone, u.state, u.profession, u.inviteCode ?? null, u.passwordHash, u.createdAt],
+    });
   }
   renameSync(LEGACY_USERS, `${LEGACY_USERS}.imported`);
 }
 
-function open() {
-  mkdirSync(DIR, { recursive: true });
-  const db = new DatabaseSync(FILE);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
-  migrate(db);
-  importLegacyUsers(db);
-  return db;
+async function open() {
+  let client: Client;
+  if (REMOTE_URL) {
+    client = createClient({ url: REMOTE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+  } else {
+    mkdirSync(DIR, { recursive: true });
+    client = createClient({ url: pathToFileURL(FILE).href });
+    await client.execute("PRAGMA journal_mode = WAL");
+  }
+  await migrate(client);
+  if (!REMOTE_URL) await importLegacyUsers(client);
+  return client;
 }
 
-const globalForDb = globalThis as unknown as { vakilatDb?: DatabaseSync; vakilatSchema?: string };
+const globalForDb = globalThis as unknown as { vakilatClient?: Promise<Client>; vakilatClientSchema?: string };
+
+/** One shared, migrated client. A failed connection is retried on the next call. */
+function connect() {
+  if (!globalForDb.vakilatClient || globalForDb.vakilatClientSchema !== schema) {
+    globalForDb.vakilatClientSchema = schema;
+    globalForDb.vakilatClient = open().catch((error) => {
+      globalForDb.vakilatClient = undefined;
+      throw error;
+    });
+  }
+  return globalForDb.vakilatClient;
+}
+
+async function execute(sql: string, args: InValue[]) {
+  const client = await connect();
+  return client.execute({ sql, args });
+}
+
+function prepare(sql: string) {
+  const all = async (...args: InValue[]): Promise<unknown[]> => {
+    const { columns, rows } = await execute(sql, args);
+    // Plain objects, so rows can be spread and passed to client components.
+    return rows.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])));
+  };
+  return {
+    all,
+    get: async (...args: InValue[]): Promise<unknown> => (await all(...args))[0],
+    run: async (...args: InValue[]): Promise<void> => {
+      await execute(sql, args);
+    },
+  };
+}
+
+/** Runs several writes in one transaction: all succeed or none do. */
+async function batch(statements: [sql: string, ...args: InValue[]][]) {
+  const client = await connect();
+  await client.batch(
+    statements.map(([sql, ...args]) => ({ sql, args })),
+    "write",
+  );
+}
 
 export function getDb() {
-  globalForDb.vakilatDb ??= open();
-  if (globalForDb.vakilatSchema !== schema) migrate(globalForDb.vakilatDb);
-  return globalForDb.vakilatDb;
+  return { prepare, batch };
 }

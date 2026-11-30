@@ -28,7 +28,7 @@ export async function POST(req: Request) {
 
   const body = (await req.json().catch(() => null)) as { id?: unknown; message?: unknown } | null;
   const id = typeof body?.id === "string" ? body.id : "";
-  const moot = isChatId(id) ? getMoot(session.userId, id) : null;
+  const moot = isChatId(id) ? await getMoot(session.userId, id) : null;
   if (!moot) return fail(404, "Session not found.");
   if (moot.closed) return fail(409, "This hearing is closed. Choose “Continue arguing” to reopen it.");
 
@@ -46,12 +46,12 @@ export async function POST(req: Request) {
   if (counselTurns(messages) > MAX_TURNS) return fail(400, "Time is up for this hearing. End the session to get your feedback.");
 
   const limit = dailyLimit();
-  if (usageToday(session.userId).total >= limit) {
+  if ((await usageToday(session.userId)).total >= limit) {
     return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
   }
 
-  saveMootMessages(session.userId, id, messages);
-  recordUsage(session.userId);
+  await saveMootMessages(session.userId, id, messages);
+  await recordUsage(session.userId);
 
   // The bench's opening line is scripted; some providers require the conversation to start with a user turn.
   const firstUser = messages.findIndex((m) => m.role === "user");
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     system: mootSystemPrompt(moot.setup),
     messages: await convertToModelMessages(messages.slice(firstUser)),
     abortSignal: req.signal,
-    onEnd: ({ usage }) => recordAiSpend(session.userId, ai, usage),
+    onEnd: async ({ usage }) => await recordAiSpend(session.userId, ai, usage),
   });
   result.consumeStream();
 
@@ -73,8 +73,8 @@ export async function POST(req: Request) {
         console.error("Moot bench error:", error);
         return "The bench couldn't respond just now. Please try again.";
       },
-      onEnd: ({ messages: all }) => {
-        saveMootMessages(session.userId, id, all);
+      onEnd: async ({ messages: all }) => {
+        await saveMootMessages(session.userId, id, all);
       },
     }),
   });

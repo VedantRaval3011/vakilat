@@ -34,12 +34,12 @@ export async function POST(req: Request) {
   const fileName = typeof body?.fileName === "string" ? body.fileName.slice(0, 200) : undefined;
 
   const limit = dailyLimit();
-  if (usageToday(session.userId).total >= limit) {
+  if ((await usageToday(session.userId)).total >= limit) {
     return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
   }
-  const blocked = quotaBlocked(session.userId, "translation");
+  const blocked = await quotaBlocked(session.userId, "translation");
   if (blocked) return fail(429, blocked);
-  recordUsage(session.userId);
+  await recordUsage(session.userId);
 
   try {
     const result = await generateText({
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
       prompt: translateUserPrompt({ text, targetLanguage: lang.name, fileName }),
       abortSignal: req.signal,
     });
-    recordAiSpend(session.userId, ai, result.usage);
+    await recordAiSpend(session.userId, ai, result.usage);
 
     const resultText = result.text.trim();
     if (!resultText) return fail(502, "The translation came back empty. Please try again.");
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       text.replace(/\s+/g, " ").trim().slice(0, 80) ||
       `Translation · ${lang.name}`;
 
-    const id = saveTranslation(session.userId, {
+    const id = await saveTranslation(session.userId, {
       title,
       targetLang: lang.code,
       sourceText: text,

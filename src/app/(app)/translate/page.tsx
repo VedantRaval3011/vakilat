@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Translate | Vakilat" };
 
 async function Studio() {
   const user = await getCurrentUser();
-  return <TranslateStudio history={listTranslations(user.id)} />;
+  return <TranslateStudio history={await listTranslations(user.id)} />;
 }
 
 export default function Page() {

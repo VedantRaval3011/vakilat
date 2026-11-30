@@ -7,5 +7,5 @@ import { dismissTour } from "@/lib/tours/queries";
 export async function dismissUserTour(tourKey: TourKey) {
   if (!(tourKey in tours)) return;
   const user = await getCurrentUser();
-  dismissTour(user.id, tourKey);
+  await dismissTour(user.id, tourKey);
 }

@@ -2,8 +2,8 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { emptyProfile, profileFields, type VidhiProfile } from "@/lib/vidhi/config";
 
-export function getVidhiProfile(userId: string): VidhiProfile {
-  const row = getDb()
+export async function getVidhiProfile(userId: string): Promise<VidhiProfile> {
+  const row = await getDb()
     .prepare("SELECT nickname, role, practice, jurisdiction, preferences FROM vidhi_profiles WHERE user_id = ?")
     .get(userId) as VidhiProfile | undefined;
   return row ? { ...emptyProfile, ...row } : { ...emptyProfile };
@@ -18,8 +18,8 @@ export function cleanProfile(input: Partial<Record<string, unknown>>): VidhiProf
   return out;
 }
 
-export function saveVidhiProfile(userId: string, profile: VidhiProfile) {
-  getDb()
+export async function saveVidhiProfile(userId: string, profile: VidhiProfile) {
+  await getDb()
     .prepare(
       `INSERT INTO vidhi_profiles (user_id, nickname, role, practice, jurisdiction, preferences, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id) DO UPDATE SET nickname = excluded.nickname, role = excluded.role, practice = excluded.practice,

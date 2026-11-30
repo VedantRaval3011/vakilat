@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Hearings | Vakilat" };
 
 async function HearingsData() {
   const user = await getCurrentUser();
-  return <Hearings hearings={listHearings(user.id)} />;
+  return <Hearings hearings={await listHearings(user.id)} />;
 }
 
 export default function Page() {

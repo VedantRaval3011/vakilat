@@ -39,19 +39,19 @@ export async function POST(req: Request) {
   const instructions = typeof body?.prompt === "string" ? body.prompt.slice(0, MAX_FIELD_CHARS) : "";
 
   const limit = dailyLimit();
-  if (usageToday(session.userId).total >= limit) {
+  if ((await usageToday(session.userId)).total >= limit) {
     return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
   }
-  const blocked = quotaBlocked(session.userId, "drafting");
+  const blocked = await quotaBlocked(session.userId, "drafting");
   if (blocked) return fail(429, blocked);
-  recordUsage(session.userId);
+  await recordUsage(session.userId);
 
   const result = streamText({
     model: ai.model,
     system: draftSystemPrompt(),
     prompt: draftUserPrompt(template, fields, language, instructions),
     abortSignal: req.signal,
-    onEnd: ({ usage }) => recordAiSpend(session.userId, ai, usage),
+    onEnd: async ({ usage }) => await recordAiSpend(session.userId, ai, usage),
   });
   result.consumeStream();
 

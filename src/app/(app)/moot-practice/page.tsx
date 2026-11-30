@@ -22,7 +22,7 @@ async function Moot({ searchParams }: { searchParams: SearchParams }) {
   const s = typeof sp.s === "string" ? sp.s : null;
 
   if (s) {
-    const moot = isChatId(s) ? getMoot(user.id, s) : null;
+    const moot = isChatId(s) ? await getMoot(user.id, s) : null;
     if (!moot) redirect(routes.mootPractice);
     return (
       <MootCourtroom
@@ -33,7 +33,7 @@ async function Moot({ searchParams }: { searchParams: SearchParams }) {
         feedback={moot.feedback}
         closed={moot.closed}
         configured={isAiConfigured()}
-        remaining={dailyLimit() - usageToday(user.id).total}
+        remaining={dailyLimit() - (await usageToday(user.id)).total}
       />
     );
   }
@@ -41,7 +41,7 @@ async function Moot({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <PageHeader icon={Gavel} title="Moot Practice" subtitle="Argue before a virtual bench and get scored feedback" />
-      <MootSetupView sessions={listMoots(user.id)} configured={isAiConfigured()} />
+      <MootSetupView sessions={await listMoots(user.id)} configured={isAiConfigured()} />
     </>
   );
 }

@@ -25,17 +25,17 @@ export async function POST(req: Request) {
   if (!ai) return fail(503, "Vidhi AI isn't set up yet.");
 
   const limit = dailyLimit();
-  if (usageToday(session.userId).total >= limit) return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
-  recordUsage(session.userId);
+  if ((await usageToday(session.userId)).total >= limit) return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
+  await recordUsage(session.userId);
 
   try {
     const result = await generateText({
       model: ai.model,
-      prompt: improveQuestionPrompt(text, getVidhiProfile(session.userId)),
+      prompt: improveQuestionPrompt(text, await getVidhiProfile(session.userId)),
       maxOutputTokens: 400,
       abortSignal: req.signal,
     });
-    recordAiSpend(session.userId, ai, result.usage);
+    await recordAiSpend(session.userId, ai, result.usage);
     const improved = result.text;
     const clean = improved.trim().replace(/^["“]|["”]$/g, "");
     if (!clean) return fail(502, "Couldn't improve the question. Please try again.");

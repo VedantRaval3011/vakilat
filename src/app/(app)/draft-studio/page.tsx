@@ -22,11 +22,11 @@ async function Studio({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const d = typeof sp.d === "string" ? sp.d : null;
   const t = typeof sp.t === "string" ? sp.t : null;
-  const remaining = dailyLimit() - usageToday(user.id).total;
+  const remaining = dailyLimit() - (await usageToday(user.id)).total;
   const configured = isAiConfigured();
 
   if (d) {
-    const draft = getDraft(user.id, d);
+    const draft = await getDraft(user.id, d);
     if (!draft) redirect(routes.draftStudio);
     if (isGuidedDraft(draft.template)) {
       return (
@@ -70,7 +70,7 @@ async function Studio({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  return <DraftGallery drafts={listDrafts(user.id)} />;
+  return <DraftGallery drafts={await listDrafts(user.id)} />;
 }
 
 export default function Page({ searchParams }: { searchParams: SearchParams }) {

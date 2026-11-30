@@ -86,8 +86,8 @@ export async function POST(req: Request) {
       const ai = getModel("moot-scene");
       if (!ai) return fail(503, "Moot Practice isn't set up yet. Add an AI provider key to the server configuration.");
       const limit = dailyLimit();
-      if (usageToday(session.userId).total >= limit) return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
-      recordUsage(session.userId);
+      if ((await usageToday(session.userId)).total >= limit) return fail(429, `You've used today's ${limit} AI requests. The limit resets at midnight.`);
+      await recordUsage(session.userId);
 
       try {
         let content: (TextPart | FilePart)[];
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
           messages: [{ role: "user", content }],
           abortSignal: req.signal,
         });
-        recordAiSpend(session.userId, ai, result.usage);
+        await recordAiSpend(session.userId, ai, result.usage);
         const output = result.output;
         setup = {
           ...base,
@@ -126,7 +126,7 @@ export async function POST(req: Request) {
 
   const id = randomUUID();
   const counsel = setup.side.replace(/\s*\(.*\)$/, "");
-  createMoot(session.userId, id, setup, [
+  await createMoot(session.userId, id, setup, [
     {
       id: `open-${id.slice(0, 8)}`,
       role: "assistant",

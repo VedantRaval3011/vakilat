@@ -6,17 +6,17 @@ import { getTranslation, rateTranslation, removeTranslation } from "@/lib/transl
 
 export async function rateTranslateItem(id: string, rating: -1 | 0 | 1) {
   const user = await getCurrentUser();
-  rateTranslation(user.id, id, rating);
+  await rateTranslation(user.id, id, rating);
   refresh();
 }
 
 export async function deleteTranslateItem(id: string) {
   const user = await getCurrentUser();
-  removeTranslation(user.id, id);
+  await removeTranslation(user.id, id);
   refresh();
 }
 
 export async function loadTranslateItem(id: string) {
   const user = await getCurrentUser();
-  return getTranslation(user.id, id);
+  return await getTranslation(user.id, id);
 }

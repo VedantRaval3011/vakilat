@@ -36,7 +36,7 @@ async function Compare({ params }: Props) {
   if (!entry) notFound();
   const user = await getCurrentUser();
   const refKey = `${match.slug}:${entry.old ?? "none"}:${entry.new ?? "none"}`;
-  const keys = savedKeys(user.id, "section");
+  const keys = await savedKeys(user.id, "section");
 
   return <SectionCompare pair={match} entry={entry} saved={keys.includes(refKey)} />;
 }

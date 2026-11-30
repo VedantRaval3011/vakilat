@@ -12,7 +12,7 @@ const insert = () =>
   );
 
 /** Logs tokens and an estimated provider cost. Never throws into the AI request. */
-export function recordAiSpend(userId: string, resolved: ResolvedModel, usage: LanguageModelUsage) {
+export async function recordAiSpend(userId: string, resolved: ResolvedModel, usage: LanguageModelUsage) {
   if (resolved.provider === "demo") return;
   try {
     const input = usage.inputTokens && usage.inputTokens > 0 ? usage.inputTokens : 0;
@@ -20,7 +20,7 @@ export function recordAiSpend(userId: string, resolved: ResolvedModel, usage: La
     const cacheRead = usage.inputTokenDetails?.cacheReadTokens;
     const cached = Math.min(input, cacheRead && cacheRead > 0 ? cacheRead : 0);
     const cost = estimateCost(resolved.modelId, usage);
-    insert().run(
+    await insert().run(
       userId,
       todayInIndia(),
       resolved.task,
@@ -48,9 +48,9 @@ type SpendRow = {
 };
 
 /** Estimated AI spend for the signed-in user in the current India calendar month. */
-export function spendThisMonth(userId: string): MonthSpend {
+export async function spendThisMonth(userId: string): Promise<MonthSpend> {
   const month = todayInIndia().slice(0, 7);
-  const rows = getDb()
+  const rows = await getDb()
     .prepare(
       `SELECT task,
               COUNT(*) AS requests,

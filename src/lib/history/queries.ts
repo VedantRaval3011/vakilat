@@ -19,8 +19,8 @@ const messagePlain = (m: UIMessage) =>
     .replace(/\s+/g, " ")
     .trim();
 
-export function listHistory(userId: string, limit = 200): HistoryItem[] {
-  const chats: HistoryItem[] = listChats(userId, "vidhi", limit).map((c) => ({
+export async function listHistory(userId: string, limit = 200): Promise<HistoryItem[]> {
+  const chats: HistoryItem[] = (await listChats(userId, "vidhi", limit)).map((c) => ({
     id: c.id,
     kind: "chat",
     title: c.title,
@@ -29,7 +29,7 @@ export function listHistory(userId: string, limit = 200): HistoryItem[] {
     updatedAt: c.updatedAt,
   }));
 
-  const drafts: HistoryItem[] = listDrafts(userId, limit).map((d) => {
+  const drafts: HistoryItem[] = (await listDrafts(userId, limit)).map((d) => {
     const template = templateByKey(d.template);
     return {
       id: d.id,
@@ -41,7 +41,7 @@ export function listHistory(userId: string, limit = 200): HistoryItem[] {
     };
   });
 
-  const moots: HistoryItem[] = listMoots(userId, limit).map((m) => ({
+  const moots: HistoryItem[] = (await listMoots(userId, limit)).map((m) => ({
     id: m.id,
     kind: "moot",
     title: m.title,
@@ -52,7 +52,7 @@ export function listHistory(userId: string, limit = 200): HistoryItem[] {
     updatedAt: m.updatedAt,
   }));
 
-  const translations: HistoryItem[] = listTranslations(userId, limit).map((t) => ({
+  const translations: HistoryItem[] = (await listTranslations(userId, limit)).map((t) => ({
     id: t.id,
     kind: "translation",
     title: t.title,
@@ -64,9 +64,9 @@ export function listHistory(userId: string, limit = 200): HistoryItem[] {
   return [...chats, ...drafts, ...moots, ...translations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export function historyExport(userId: string, kind: HistoryKind, id: string): { title: string; body: string } | null {
+export async function historyExport(userId: string, kind: HistoryKind, id: string): Promise<{ title: string; body: string } | null> {
   if (kind === "chat") {
-    const messages = loadChat(userId, id);
+    const messages = await loadChat(userId, id);
     if (!messages) return null;
     const title = messages.find((m) => m.role === "user")
       ? messagePlain(messages.find((m) => m.role === "user")!).slice(0, 80) || "Vidhi conversation"
@@ -86,7 +86,7 @@ export function historyExport(userId: string, kind: HistoryKind, id: string): { 
   }
 
   if (kind === "draft") {
-    const draft = getDraft(userId, id);
+    const draft = await getDraft(userId, id);
     if (!draft) return null;
     const template = templateByKey(draft.template);
     return {
@@ -96,7 +96,7 @@ export function historyExport(userId: string, kind: HistoryKind, id: string): { 
   }
 
   if (kind === "moot") {
-    const moot = getMoot(userId, id);
+    const moot = await getMoot(userId, id);
     if (!moot) return null;
     const transcript = moot.messages
       .map((m) => {
@@ -123,7 +123,7 @@ export function historyExport(userId: string, kind: HistoryKind, id: string): { 
     };
   }
 
-  const translation = getTranslation(userId, id);
+  const translation = await getTranslation(userId, id);
   if (!translation) return null;
   const lang = translateLangByCode(translation.targetLang)?.name ?? translation.targetLang;
   return {

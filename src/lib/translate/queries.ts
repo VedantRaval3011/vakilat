@@ -25,8 +25,8 @@ const toSummary = (r: Pick<Row, "id" | "title" | "target_lang" | "rating" | "cre
   createdAt: r.created_at,
 });
 
-export function listTranslations(userId: string, limit = 50): TranslationSummary[] {
-  const rows = getDb()
+export async function listTranslations(userId: string, limit = 50): Promise<TranslationSummary[]> {
+  const rows = await getDb()
     .prepare(
       "SELECT id, title, target_lang, rating, created_at FROM translations WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
     )
@@ -34,8 +34,8 @@ export function listTranslations(userId: string, limit = 50): TranslationSummary
   return rows.map(toSummary);
 }
 
-export function getTranslation(userId: string, id: string): Translation | null {
-  const r = getDb().prepare("SELECT * FROM translations WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
+export async function getTranslation(userId: string, id: string): Promise<Translation | null> {
+  const r = await getDb().prepare("SELECT * FROM translations WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
   if (!r) return null;
   return {
     ...toSummary(r),
@@ -46,7 +46,7 @@ export function getTranslation(userId: string, id: string): Translation | null {
   };
 }
 
-export function saveTranslation(
+export async function saveTranslation(
   userId: string,
   data: {
     title: string;
@@ -59,7 +59,7 @@ export function saveTranslation(
 ) {
   const id = randomUUID();
   const now = new Date().toISOString();
-  getDb()
+  await getDb()
     .prepare(
       `INSERT INTO translations (id, user_id, title, source_lang, target_lang, source_text, result_text, source_name, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -78,14 +78,14 @@ export function saveTranslation(
   return id;
 }
 
-export function rateTranslation(userId: string, id: string, rating: -1 | 0 | 1) {
+export async function rateTranslation(userId: string, id: string, rating: -1 | 0 | 1) {
   if (rating === 0) {
-    getDb().prepare("UPDATE translations SET rating = NULL WHERE id = ? AND user_id = ?").run(id, userId);
+    await getDb().prepare("UPDATE translations SET rating = NULL WHERE id = ? AND user_id = ?").run(id, userId);
   } else {
-    getDb().prepare("UPDATE translations SET rating = ? WHERE id = ? AND user_id = ?").run(rating, id, userId);
+    await getDb().prepare("UPDATE translations SET rating = ? WHERE id = ? AND user_id = ?").run(rating, id, userId);
   }
 }
 
-export function removeTranslation(userId: string, id: string) {
-  getDb().prepare("DELETE FROM translations WHERE id = ? AND user_id = ?").run(id, userId);
+export async function removeTranslation(userId: string, id: string) {
+  await getDb().prepare("DELETE FROM translations WHERE id = ? AND user_id = ?").run(id, userId);
 }

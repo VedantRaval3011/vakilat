@@ -14,7 +14,7 @@ async function Settings() {
   const user = await findUserById(session.id);
   if (!user) return null;
   const profile = toAccountProfile(user);
-  return <SettingsPanel profile={profile} usage={usageSnapshot(user.id)} plan={getUserPlan(user.id)} spend={spendThisMonth(user.id)} />;
+  return <SettingsPanel profile={profile} usage={await usageSnapshot(user.id)} plan={await getUserPlan(user.id)} spend={await spendThisMonth(user.id)} />;
 }
 
 export default function Page() {

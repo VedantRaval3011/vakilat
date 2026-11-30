@@ -24,7 +24,7 @@ function transcriptOf(messages: Parameters<typeof counselTurns>[0]) {
 
 export async function endMoot(id: string): Promise<{ error: string } | undefined> {
   const user = await getCurrentUser();
-  const moot = isChatId(id) ? getMoot(user.id, id) : null;
+  const moot = isChatId(id) ? await getMoot(user.id, id) : null;
   if (!moot) return { error: "Session not found." };
   if (moot.closed) return;
   const turns = counselTurns(moot.messages);
@@ -36,8 +36,8 @@ export async function endMoot(id: string): Promise<{ error: string } | undefined
   const ai = getModel("moot-feedback");
   if (!ai) return { error: "Moot Practice isn't set up yet." };
   const limit = dailyLimit();
-  if (usageToday(user.id).total >= limit) return { error: `You've used today's ${limit} AI requests. The limit resets at midnight.` };
-  recordUsage(user.id);
+  if ((await usageToday(user.id)).total >= limit) return { error: `You've used today's ${limit} AI requests. The limit resets at midnight.` };
+  await recordUsage(user.id);
 
   try {
     const result = await generateText({
@@ -45,9 +45,9 @@ export async function endMoot(id: string): Promise<{ error: string } | undefined
       output: Output.object({ schema: feedbackSchema }),
       prompt: mootFeedbackPrompt(moot.setup, transcriptOf(moot.messages)),
     });
-    recordAiSpend(user.id, ai, result.usage);
+    await recordAiSpend(user.id, ai, result.usage);
     const output = result.output;
-    saveMootFeedback(user.id, id, { ...output, turns });
+    await saveMootFeedback(user.id, id, { ...output, turns });
   } catch (error) {
     console.error("Moot feedback error:", error);
     return { error: "Couldn't prepare feedback just now. Please try again." };
@@ -57,12 +57,12 @@ export async function endMoot(id: string): Promise<{ error: string } | undefined
 
 export async function reopenMoot(id: string) {
   const user = await getCurrentUser();
-  if (isChatId(id)) reopenMootSession(user.id, id);
+  if (isChatId(id)) await reopenMootSession(user.id, id);
   refresh();
 }
 
 export async function deleteMoot(id: string) {
   const user = await getCurrentUser();
-  removeMoot(user.id, id);
+  await removeMoot(user.id, id);
   refresh();
 }

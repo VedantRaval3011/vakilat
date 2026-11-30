@@ -24,23 +24,23 @@ export async function saveDraft(
   const body = typeof data.body === "string" ? data.body.slice(0, 200_000) : "";
   const language = draftLanguages.find((l) => l === data.language) ?? "English";
 
-  const isNew = !getDraft(user.id, id);
+  const isNew = !await getDraft(user.id, id);
   if (isNew) {
-    const blocked = quotaBlocked(user.id, "drafting");
+    const blocked = await quotaBlocked(user.id, "drafting");
     if (blocked) throw new Error(blocked);
   }
-  if (!upsertDraft(user.id, id, { template: template.key, title, fields, body, language })) throw new Error("Draft not found");
+  if (!await upsertDraft(user.id, id, { template: template.key, title, fields, body, language })) throw new Error("Draft not found");
   if (isNew) refresh();
 }
 
 export async function startGuidedDraft(language = "English") {
   const user = await getCurrentUser();
-  const blocked = quotaBlocked(user.id, "drafting");
+  const blocked = await quotaBlocked(user.id, "drafting");
   if (blocked) throw new Error(blocked);
   const id = randomUUID().replace(/-/g, "").slice(0, 24);
   const lang = draftLanguages.find((l) => l === language) ?? "English";
   if (
-    !upsertDraft(user.id, id, {
+    !await upsertDraft(user.id, id, {
       template: GUIDED_TEMPLATE_KEY,
       title: "Guided draft",
       fields: {},
@@ -60,10 +60,10 @@ export async function saveGuidedDraft(
   data: { title?: string; body?: string; language?: string },
 ) {
   const user = await getCurrentUser();
-  const draft = getDraft(user.id, id);
+  const draft = await getDraft(user.id, id);
   if (!draft || draft.template !== GUIDED_TEMPLATE_KEY) throw new Error("Draft not found");
   const language = draftLanguages.find((l) => l === data.language) ?? draft.language;
-  upsertDraft(user.id, id, {
+  await upsertDraft(user.id, id, {
     template: draft.template,
     title: (data.title?.trim().slice(0, 200) || draft.title),
     fields: draft.fields,
@@ -75,6 +75,6 @@ export async function saveGuidedDraft(
 
 export async function deleteDraft(id: string) {
   const user = await getCurrentUser();
-  removeDraft(user.id, id);
+  await removeDraft(user.id, id);
   refresh();
 }

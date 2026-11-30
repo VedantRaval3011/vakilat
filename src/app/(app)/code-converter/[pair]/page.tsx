@@ -41,7 +41,7 @@ async function Converter({ params }: Props) {
           </p>
         </div>
       </div>
-      <CodeConverter key={match.slug} pair={match} pairs={codePairs} savedKeys={savedKeys(user.id, "section")} />
+      <CodeConverter key={match.slug} pair={match} pairs={codePairs} savedKeys={await savedKeys(user.id, "section")} />
     </>
   );
 }

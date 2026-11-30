@@ -65,26 +65,26 @@ export async function POST(req: Request) {
   const ai = getModel(mode === "deep" ? "vidhi-deep" : "vidhi");
   if (!ai) return fail(503, "Vidhi AI isn't set up yet. Add an AI provider key to the server configuration.");
 
-  const usage = usageToday(session.userId);
+  const usage = await usageToday(session.userId);
   const limit = dailyLimit();
   if (usage.total >= limit) return fail(429, `You've used today's ${limit} questions. The limit resets at midnight.`);
   if (mode === "deep" && usage.deep >= deepDailyLimit()) {
     return fail(429, `You've used today's ${deepDailyLimit()} deep research questions. Switch to Quick answer, or try again tomorrow.`);
   }
 
-  const previous = loadChat<VidhiMessage>(session.userId, id) ?? [];
+  const previous = await loadChat<VidhiMessage>(session.userId, id) ?? [];
   const resent = previous.findIndex((m) => m.id === message.id);
   const messages: VidhiMessage[] = [...(resent >= 0 ? previous.slice(0, resent) : previous), message];
-  if (!saveChat(session.userId, id, "vidhi", messages)) return fail(403, "Conversation not found.");
-  recordUsage(session.userId, { deep: mode === "deep" });
+  if (!await saveChat(session.userId, id, "vidhi", messages)) return fail(403, "Conversation not found.");
+  await recordUsage(session.userId, { deep: mode === "deep" });
 
   const result = streamText({
     model: ai.model,
-    system: vidhiSystemPrompt({ profile: getVidhiProfile(session.userId), mode }),
+    system: vidhiSystemPrompt({ profile: await getVidhiProfile(session.userId), mode }),
     messages: await convertToModelMessages(messages.slice(-HISTORY_MESSAGES)),
     maxOutputTokens: mode === "deep" ? 6000 : 2500,
     abortSignal: req.signal,
-    onEnd: ({ usage }) => recordAiSpend(session.userId, ai, usage),
+    onEnd: async ({ usage }) => await recordAiSpend(session.userId, ai, usage),
   });
   result.consumeStream();
 
@@ -98,8 +98,8 @@ export async function POST(req: Request) {
         console.error("Vidhi AI error:", error);
         return "Vidhi AI couldn't answer just now. Please try again.";
       },
-      onEnd: ({ messages: all }) => {
-        saveChat(session.userId, id, "vidhi", all);
+      onEnd: async ({ messages: all }) => {
+        await saveChat(session.userId, id, "vidhi", all);
       },
     }),
   });
